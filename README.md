@@ -32,10 +32,54 @@ lo garantizan las reglas de seguridad del servidor, no solo la app.
 
 ---
 
-## 📲 Publicarla en internet (paso a paso, sin experiencia previa)
+## ⚡ Publicarla en 3 pasos (recomendado, sin instalar nada)
 
-Al final tendrás un enlace como `https://banco-monopoly-1234.web.app` para compartir. Todo funciona en el
-**plan gratuito Spark** de Firebase y no pide tarjeta de crédito.
+Al final tendrás un enlace como `https://banco-monopoly-1a2b3.web.app` para compartir. Todo funciona en el
+**plan gratuito Spark** de Firebase y no pide tarjeta de crédito. Solo necesitas un navegador; puede ser
+en la computadora o en el celular, aunque en la computadora es más cómodo.
+
+### 1. Crea el proyecto y activa el acceso anónimo (2 minutos)
+1. Entra a **https://console.firebase.google.com** con tu cuenta de Google.
+2. Pulsa **"Crear un proyecto"**, ponle un nombre (ej. `banco-monopoly`) y continúa. Google Analytics
+   puede ir desactivado. Pulsa **Crear proyecto** y luego **Continuar**.
+3. **Anota el ID del proyecto.** Aparece debajo del nombre mientras lo creas, o en ⚙️ → *Configuración del
+   proyecto* → *ID del proyecto*. Se ve como `banco-monopoly-1a2b3`.
+4. En el menú izquierdo: **Compilación → Authentication → Comenzar → Anónimo → Habilitar → Guardar**.
+
+### 2. Abre Google Cloud Shell
+Entra a **https://shell.cloud.google.com** con la **misma cuenta de Google**. Es una terminal gratuita en el
+navegador y ya tiene todo instalado. Si te pide aceptar condiciones, acéptalas y espera a que aparezca la
+línea para escribir.
+
+### 3. Pega este comando
+Cambia `TU-ID-DEL-PROYECTO` por el ID que anotaste y presiona Enter:
+
+```bash
+git clone https://github.com/LuisFelipeAbriojo/monopoly-cashless.git && cd monopoly-cashless && bash scripts/publicar.sh TU-ID-DEL-PROYECTO
+```
+
+El script hace todo solo: crea la app web, la base de datos Firestore (en `nam5`, EE. UU.), revisa el
+acceso anónimo, compila y publica la app con sus reglas de seguridad. Si Firebase te pide iniciar
+sesión, te mostrará un enlace: ábrelo, elige tu cuenta, acepta y **pega el código en la misma terminal
+de Cloud Shell**. No lo compartas con nadie.
+
+Al terminar verás:
+```
+🎉 ¡Listo! Tu app está publicada en:
+    https://banco-monopoly-1a2b3.web.app
+```
+
+> ¿Prefieres la base de datos en otra región? Agrégala al final del comando, por ejemplo
+> `bash scripts/publicar.sh TU-ID southamerica-east1`. Solo se elige la primera vez.
+>
+> ¿Hiciste cambios en el código y quieres volver a publicar? En Cloud Shell:
+> `cd ~/monopoly-cashless && git pull && bash scripts/publicar.sh TU-ID`
+
+---
+
+## 📲 Alternativa: publicarla desde tu computadora (paso a paso)
+
+Si prefieres hacerlo en tu computadora en vez de en Cloud Shell, sigue estos pasos.
 
 ### Paso 1. Instala Node.js en tu computadora
 1. Entra a **https://nodejs.org** y descarga la versión **LTS** (el botón verde).
@@ -200,6 +244,7 @@ http://localhost:4000.
 | `npm run test:rules` | Pruebas de reglas de seguridad |
 | `npm run build` | Compila la app a `dist/` |
 | `npm run deploy` | Compila y publica Hosting y reglas de Firestore |
+| `bash scripts/publicar.sh ID` | Configura el proyecto de Firebase desde cero y publica |
 
 ### Estructura
 ```
