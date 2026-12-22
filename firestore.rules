@@ -1,0 +1,132 @@
+rules_version = '2';
+
+// Reglas de seguridad de "Banco Monopoly".
+//
+// Principios:
+//  - Cualquiera con sesión (anónima) puede LEER una partida si conoce su código.
+//  - Solo el uid guardado en games/{code}.bankerUid puede cambiar saldos,
+//    crear movimientos (transactions) o transferir el rol de banquero.
+//  - Un jugador solo puede crear SU propio registro (players/{suUid}) con el
+//    saldo inicial exacto de la partida, y después solo editar nombre/ficha/color.
+//  - Nadie puede borrar nada desde la app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function gamePath(code) {
+      return /databases/$(database)/documents/games/$(code);
+    }
+
+    // ¿El usuario que hace la petición es el banquero ACTUAL de la partida?
+    function isBanker(code) {
+      return signedIn() && get(gamePath(code)).data.bankerUid == request.auth.uid;
+    }
+
+    function isMoney(v) {
+      return v is int && v > 0 && v <= 100000000;
+    }
+
+    function validProfile(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 20
+        && d.token is string && d.token.size() >= 1 && d.token.size() <= 16
+        && d.color is string && d.color.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    match /games/{code} {
+      allow read: if signedIn();
+
+      // Crear partida: quien la crea queda como banquero.
+      allow create: if signedIn()
+        && code.matches('^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$')
+        && request.resource.data.keys().hasOnly(['bankerUid', 'createdAt', 'startingBalance', 'status'])
+        && request.resource.data.bankerUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.startingBalance is int
+        && request.resource.data.startingBalance >= 0
+        && request.resource.data.startingBalance <= 1000000
+        && request.resource.data.status == 'active';
+
+      // Solo el banquero actual puede: cambiar el estado o ceder el rol
+      // a otro uid que YA sea jugador de esta partida.
+      allow update: if signedIn()
+        && resource.data.bankerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bankerUid', 'status'])
+        && request.resource.data.status in ['active', 'finished']
+        && (
+          request.resource.data.bankerUid == resource.data.bankerUid
+          || exists(/databases/$(database)/documents/games/$(code)/players/$(request.resource.data.bankerUid))
+        );
+
+      allow delete: if false;
+
+      match /players/{uid} {
+        allow read: if signedIn();
+
+        // Unirse: solo tu propio documento y con el saldo inicial exacto.
+        // getAfter() permite crear partida + jugador del banquero en un mismo batch.
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['name', 'token', 'color', 'balance', 'joinedAt'])
+          && validProfile(request.resource.data)
+          && request.resource.data.joinedAt == request.time
+          && getAfter(gamePath(code)).data.status == 'active'
+          && request.resource.data.balance == getAfter(gamePath(code)).data.startingBalance;
+
+        allow update: if signedIn() && (
+          // El propio jugador: solo nombre / ficha / color. NUNCA el saldo.
+          (
+            request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'token', 'color'])
+            && validProfile(request.resource.data)
+          )
+          ||
+          // El banquero: solo el saldo (puede quedar negativo).
+          (
+            isBanker(code)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance'])
+            && request.resource.data.balance is int
+          )
+        );
+
+        allow delete: if false;
+      }
+
+      match /transactions/{txId} {
+        allow read: if signedIn();
+
+        // Registrar un movimiento: solo el banquero.
+        allow create: if isBanker(code)
+          && request.resource.data.keys().hasOnly(['type', 'from', 'to', 'amount', 'note', 'createdAt', 'createdBy', 'undone'])
+          && request.resource.data.keys().hasAll(['type', 'from', 'to', 'amount', 'note', 'createdAt', 'createdBy', 'undone'])
+          && request.resource.data.type in ['salida', 'cobrar', 'pagar', 'impuesto', 'transferencia', 'libre']
+          && request.resource.data.from is string
+          && request.resource.data.to is string
+          && request.resource.data.from != request.resource.data.to
+          && isMoney(request.resource.data.amount)
+          && request.resource.data.note is string
+          && request.resource.data.note.size() <= 80
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.undone == false;
+
+        // Deshacer: solo el banquero, solo marcar como deshecho (una vez).
+        allow update: if isBanker(code)
+          && resource.data.undone == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['undone', 'undoneAt', 'undoneBy'])
+          && request.resource.data.undone == true
+          && request.resource.data.undoneAt == request.time
+          && request.resource.data.undoneBy == request.auth.uid;
+
+        allow delete: if false;
+      }
+    }
+
+    // Todo lo demás: cerrado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
