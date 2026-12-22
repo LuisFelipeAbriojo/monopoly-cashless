@@ -13,6 +13,8 @@ export interface GameState {
   loading: boolean;
   notFound: boolean;
   error: string | null;
+  /** false si la app está mostrando datos guardados porque perdió la conexión. */
+  online: boolean;
 }
 
 /** Suscripción en tiempo real a la partida, sus jugadores y su historial. */
@@ -23,6 +25,19 @@ export function useGame(code: string): GameState {
   const [loaded, setLoaded] = useState({ game: false, players: false, txs: false });
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fromCache, setFromCache] = useState(false);
+  const [netOnline, setNetOnline] = useState(() => navigator.onLine);
+
+  useEffect(() => {
+    const on = () => setNetOnline(true);
+    const off = () => setNetOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
 
   useEffect(() => {
     let unsubs: (() => void)[] = [];
@@ -33,7 +48,10 @@ export function useGame(code: string): GameState {
       unsubs = [
         onSnapshot(
           doc(db, 'games', code),
+          { includeMetadataChanges: true },
           (s) => {
+            setFromCache(s.metadata.fromCache);
+            if (s.metadata.fromCache && !s.exists()) return; // sin conexión: aún no sabemos si existe
             if (!s.exists()) {
               setNotFound(true);
               return;
@@ -108,5 +126,6 @@ export function useGame(code: string): GameState {
     loading: !(loaded.game && loaded.players && loaded.txs) && !notFound,
     notFound,
     error,
+    online: netOnline && !fromCache,
   };
 }

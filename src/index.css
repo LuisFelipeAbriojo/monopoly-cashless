@@ -2,9 +2,9 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --animate-flash-up: flash-up 1.2s ease-out;
-  --animate-flash-down: flash-down 1.2s ease-out;
-  --animate-float-up: float-up 1.6s ease-out forwards;
+  --animate-flash-up: flash-up 3s ease-out;
+  --animate-flash-down: flash-down 3s ease-out;
+  --animate-float-up: float-up 3.5s ease-out forwards;
   --animate-pop: pop 0.35s ease-out;
   --animate-sheet: sheet 0.22s ease-out;
   --animate-fade: fade 0.2s ease-out;

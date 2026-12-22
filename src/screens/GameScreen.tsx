@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ActionSheet, { ACTIONS, type ActionKind } from '../components/ActionSheet';
 import { BalanceHero, PlayerRow } from '../components/Balance';
-import History, { describeTx, TX_META } from '../components/History';
+import History, { describeTx, RecentMoves, TX_META } from '../components/History';
 import ProfileForm from '../components/ProfileForm';
 import { Button, Label, Sheet, Token } from '../components/ui';
 import { applyMovement, joinGame, transferBanker, undoMovement, updateProfile } from '../lib/api';
@@ -26,13 +26,13 @@ function friendlyError(e: unknown): string {
 }
 
 export default function GameScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave: () => void }) {
-  const { game, players, txs, loading, notFound, error } = useGame(code);
+  const { game, players, txs, loading, notFound, error, online } = useGame(code);
   const [modal, setModal] = useState<Modal>(null);
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2800);
+    const t = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -43,6 +43,44 @@ export default function GameScreen({ code, uid, onLeave }: { code: string; uid: 
   const me = players.find((p) => p.uid === uid) ?? null;
   const isBanker = game?.bankerUid === uid;
   const lastUndoable = useMemo(() => txs.find((t) => !t.undone) ?? null, [txs]);
+  const historyRef = useRef<HTMLElement>(null);
+
+  // Re-dibuja cada 20 s para que "hace 1 min" se mantenga al día.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 20000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Solo avisamos de "sin conexión" si dura más de 3 s (evita parpadeos al abrir).
+  const [showOffline, setShowOffline] = useState(false);
+  useEffect(() => {
+    if (online) {
+      setShowOffline(false);
+      return;
+    }
+    const t = setTimeout(() => setShowOffline(true), 3000);
+    return () => clearTimeout(t);
+  }, [online]);
+
+  // Aviso arriba por cada movimiento nuevo (o deshecho) que hizo OTRA persona,
+  // aunque no toque mi dinero: así todos ven lo que pasa en la mesa.
+  const seen = useRef<Map<string, boolean> | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    const prev = seen.current;
+    seen.current = new Map(txs.map((t) => [t.id, t.undone]));
+    if (!prev) return; // primera carga: no avisar del historial viejo
+    for (const t of [...txs].reverse()) {
+      if (t.createdBy === uid) continue; // lo hice yo: ya vi la confirmación
+      const meta = TX_META[t.type] ?? TX_META.libre;
+      if (!prev.has(t.id) && !t.undone) {
+        setToast({ text: `${meta.icon} ${describeTx(t, players)}`, kind: 'ok' });
+      } else if (prev.get(t.id) === false && t.undone) {
+        setToast({ text: `↩︎ Se deshizo: ${describeTx(t, players)}`, kind: 'ok' });
+      }
+    }
+  }, [txs, loading, uid, players]);
   const negatives = players.filter((p) => p.balance < 0);
 
   // Aviso cuando me ceden o me quitan el rol de banquero.
@@ -155,6 +193,21 @@ export default function GameScreen({ code, uid, onLeave }: { code: string; uid: 
       <div className="space-y-5">
         {me && <BalanceHero player={me} isBanker={isBanker} />}
 
+        {showOffline && (
+          <div className="rounded-2xl bg-amber-100 p-3 text-sm font-semibold text-amber-900 ring-1 ring-amber-300">
+            📡 Sin conexión. Los saldos pueden no estar al día; se actualizarán solos al reconectar.
+          </div>
+        )}
+
+        {!isBanker && (
+          <RecentMoves
+            txs={txs}
+            players={players}
+            myUid={uid}
+            onSeeAll={() => historyRef.current?.scrollIntoView({ behavior: 'smooth' })}
+          />
+        )}
+
         {!me && !isBanker && (
           <p className="rounded-2xl bg-amber-50 p-4 text-amber-900">Estás viendo la partida como espectador.</p>
         )}
@@ -230,7 +283,7 @@ export default function GameScreen({ code, uid, onLeave }: { code: string; uid: 
         </section>
 
         {/* Historial */}
-        <section>
+        <section ref={historyRef}>
           <Label>Historial</Label>
           <History txs={txs} players={players} myUid={uid} />
         </section>
