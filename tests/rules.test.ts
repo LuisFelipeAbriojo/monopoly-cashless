@@ -149,6 +149,32 @@ describe('Crear partida', () => {
     );
   });
 
+  it('puede crear una partida en modo millones (K/M) con monto de Salida propio', async () => {
+    await assertSucceeds(
+      setDoc(doc(dbAs(BANKER), 'games', 'KM23'), {
+        bankerUid: BANKER,
+        createdAt: serverTimestamp(),
+        startingBalance: 15000,
+        status: 'active',
+        currency: 'km',
+        goAmount: 2000,
+      }),
+    );
+  });
+
+  it('rechaza un formato de dinero desconocido o un monto de Salida inválido', async () => {
+    const base = { bankerUid: BANKER, createdAt: serverTimestamp(), startingBalance: 1500, status: 'active' };
+    await assertFails(setDoc(doc(dbAs(BANKER), 'games', 'KM24'), { ...base, currency: 'euros' }));
+    await assertFails(setDoc(doc(dbAs(BANKER), 'games', 'KM25'), { ...base, goAmount: 0 }));
+    await assertFails(setDoc(doc(dbAs(BANKER), 'games', 'KM26'), { ...base, goAmount: 2.5 }));
+  });
+
+  it('nadie (ni el banquero) puede cambiar el formato del dinero ni el monto de Salida a media partida', async () => {
+    await seedGame();
+    await assertFails(updateDoc(doc(dbAs(BANKER), 'games', CODE), { currency: 'km' }));
+    await assertFails(updateDoc(doc(dbAs(BANKER), 'games', CODE), { goAmount: 5000 }));
+  });
+
   it('sin sesión no se puede leer nada', async () => {
     await seedGame();
     await assertFails(getDoc(doc(dbAs(null), 'games', CODE)));

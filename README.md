@@ -12,7 +12,11 @@ lo garantizan las reglas de seguridad del servidor, no solo la app.
 ## ¿Qué hace?
 
 **Banquero**
-- Crea la partida y elige el saldo inicial ($1,500 por defecto). Puede jugar él también o no.
+- Crea la partida y elige el **formato del dinero**:
+  - **Clásico:** `$1,500`, Salida `$200`.
+  - **Millones:** `2.1M`, `600K`, `770K`, con saldo inicial 15M y Salida 2M por defecto. Los montos se
+    escriben con un número y un toque en **K** o **M** (por ejemplo `2.1` + `M`).
+- Elige el saldo inicial y cuánto se cobra al pasar por Salida. Puede jugar él también o no.
 - Botones grandes: *Pasó por Salida* (+$200), *Alquiler / Transferir*, *Cobrar del banco*, *Pagar al banco*, *Impuesto* y *Monto libre con nota*.
 - Si tocas un jugador de la lista se abren las acciones para ese jugador.
 - Antes de aplicar un movimiento ves cómo quedan los saldos y un aviso si alguien quedará en negativo.
@@ -204,12 +208,14 @@ el del que cobra y la línea del historial se guardan juntos o no se guarda nada
 
 ### Modelo de datos
 ```
-games/{code}                      bankerUid, startingBalance, status, createdAt
+games/{code}                      bankerUid, startingBalance, status, createdAt,
+                                  currency ('classic' | 'km'), goAmount
 games/{code}/players/{uid}        name, token, color, balance, joinedAt
 games/{code}/transactions/{id}    type, from, to, amount, note, createdAt, createdBy,
                                   undone (+ undoneAt, undoneBy)
 ```
-`from` y `to` son el uid de un jugador o `"BANK"`.
+`from` y `to` son el uid de un jugador o `"BANK"`. En modo `km`, todos los montos se guardan en **miles**
+(600 = 600K, 2100 = 2.1M), así siguen siendo números enteros.
 
 ---
 

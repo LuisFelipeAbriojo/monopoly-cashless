@@ -41,7 +41,11 @@ service cloud.firestore {
       // Crear partida: quien la crea queda como banquero.
       allow create: if signedIn()
         && code.matches('^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$')
-        && request.resource.data.keys().hasOnly(['bankerUid', 'createdAt', 'startingBalance', 'status'])
+        && request.resource.data.keys().hasOnly(['bankerUid', 'createdAt', 'startingBalance', 'status', 'currency', 'goAmount'])
+        // Formato del dinero: 'classic' ($1,500) o 'km' (montos en miles: 600K, 2.1M).
+        // Se elige al crear la partida y ya no se puede cambiar (ver allow update).
+        && (!('currency' in request.resource.data) || request.resource.data.currency in ['classic', 'km'])
+        && (!('goAmount' in request.resource.data) || isMoney(request.resource.data.goAmount))
         && request.resource.data.bankerUid == request.auth.uid
         && request.resource.data.createdAt == request.time
         && request.resource.data.startingBalance is int

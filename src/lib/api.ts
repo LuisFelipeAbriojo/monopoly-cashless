@@ -19,9 +19,10 @@ const playerRef = async (code: string, uid: string) => doc((await getFb()).db, '
 /** Crea una partida nueva. Si `bankerPlays`, el banquero también queda como jugador. */
 export async function createGame(
   uid: string,
-  startingBalance: number,
+  settings: { startingBalance: number; currency: 'classic' | 'km'; goAmount: number },
   bankerProfile: Profile | null,
 ): Promise<string> {
+  const { startingBalance, currency, goAmount } = settings;
   const { db } = await getFb();
   for (let attempt = 0; attempt < 8; attempt++) {
     const code = randomCode();
@@ -30,7 +31,7 @@ export async function createGame(
       await runTransaction(db, async (t) => {
         const snap = await t.get(gRef);
         if (snap.exists()) throw new Error('COLLISION');
-        t.set(gRef, { bankerUid: uid, createdAt: serverTimestamp(), startingBalance, status: 'active' });
+        t.set(gRef, { bankerUid: uid, createdAt: serverTimestamp(), startingBalance, status: 'active', currency, goAmount });
         if (bankerProfile) {
           t.set(doc(db, 'games', code, 'players', uid), {
             ...bankerProfile,

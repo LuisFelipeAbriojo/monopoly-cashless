@@ -61,6 +61,8 @@ export function useGame(code: string): GameState {
               code,
               bankerUid: d.bankerUid,
               startingBalance: d.startingBalance,
+              currency: d.currency === 'km' ? 'km' : 'classic',
+              goAmount: typeof d.goAmount === 'number' ? d.goAmount : d.currency === 'km' ? 2000 : 200,
               status: d.status,
               createdAt: toDate(d.createdAt),
             });

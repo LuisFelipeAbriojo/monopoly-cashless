@@ -4,6 +4,10 @@ export interface Game {
   code: string;
   bankerUid: string;
   startingBalance: number;
+  /** 'classic' = $1,500 · 'km' = montos en miles (600K, 2.1M). */
+  currency: 'classic' | 'km';
+  /** Lo que se cobra al pasar por Salida. */
+  goAmount: number;
   status: 'active' | 'finished';
   createdAt: Date | null;
 }

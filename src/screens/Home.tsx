@@ -3,7 +3,8 @@ import ProfileForm from '../components/ProfileForm';
 import { Button, Label } from '../components/ui';
 import { createGame, joinGame } from '../lib/api';
 import { COLORS, normalizeCode, STORAGE_PROFILE, TOKENS } from '../lib/constants';
-import { money } from '../lib/format';
+import AmountInput from '../components/AmountInput';
+import { MODE_DEFAULTS, type MoneyMode } from '../lib/format';
 import type { Profile } from '../lib/types';
 
 function loadProfile(): Profile {
@@ -28,14 +29,22 @@ export default function Home({ uid, onEnter }: { uid: string; onEnter: (code: st
   const [mode, setMode] = useState<Mode>(() => (new URLSearchParams(location.search).get('c') ? 'join' : 'menu'));
   const [code, setCode] = useState(() => normalizeCode(new URLSearchParams(location.search).get('c') ?? ''));
   const [profile, setProfile] = useState<Profile>(loadProfile);
-  const [startingBalance, setStartingBalance] = useState('1500');
+  const [currency, setCurrency] = useState<MoneyMode>('classic');
+  const [startingBalance, setStartingBalance] = useState(MODE_DEFAULTS.classic.starting);
+  const [goAmount, setGoAmount] = useState(MODE_DEFAULTS.classic.go);
+  const changeCurrency = (m: MoneyMode) => {
+    setCurrency(m);
+    setStartingBalance(MODE_DEFAULTS[m].starting);
+    setGoAmount(MODE_DEFAULTS[m].go);
+  };
   const [bankerPlays, setBankerPlays] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const cleanProfile = { ...profile, name: profile.name.trim() };
-  const balanceNum = Number(startingBalance);
-  const balanceOk = Number.isInteger(balanceNum) && balanceNum >= 0 && balanceNum <= 1_000_000;
+  const balanceOk =
+    Number.isInteger(startingBalance) && startingBalance >= 0 && startingBalance <= 1_000_000 &&
+    Number.isInteger(goAmount) && goAmount > 0 && goAmount <= 1_000_000;
 
   async function run(fn: () => Promise<string>) {
     setBusy(true);
@@ -63,7 +72,7 @@ export default function Home({ uid, onEnter }: { uid: string; onEnter: (code: st
   const doCreate = () =>
     run(async () => {
       if (bankerPlays) saveProfile(cleanProfile);
-      return createGame(uid, balanceNum, bankerPlays ? cleanProfile : null);
+      return createGame(uid, { startingBalance, currency, goAmount }, bankerPlays ? cleanProfile : null);
     });
 
   if (mode === 'menu') {
@@ -118,27 +127,40 @@ export default function Home({ uid, onEnter }: { uid: string; onEnter: (code: st
         {mode === 'create' && (
           <>
             <div>
-              <Label>Saldo inicial de cada jugador</Label>
-              <div className="flex h-16 items-center rounded-2xl bg-white px-4 ring-1 ring-stone-200 focus-within:ring-2 focus-within:ring-emerald-500">
-                <span className="text-3xl font-black text-stone-400">$</span>
-                <input
-                  value={startingBalance}
-                  onChange={(e) => setStartingBalance(e.target.value.replace(/\D/g, '').slice(0, 7))}
-                  inputMode="numeric"
-                  className="w-full border-0 bg-transparent px-2 text-3xl font-black outline-none"
-                />
-              </div>
-              <div className="mt-2 flex gap-2">
-                {[1500, 2000, 2500].map((v) => (
+              <Label>Formato del dinero</Label>
+              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-stone-200 p-1">
+                {(
+                  [
+                    ['classic', 'Clásico', '$1,500 · $200'],
+                    ['km', 'Millones', '2.1M · 600K'],
+                  ] as const
+                ).map(([m, title, sample]) => (
                   <button
-                    key={v}
-                    onClick={() => setStartingBalance(String(v))}
-                    className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-stone-200 active:bg-stone-100"
+                    key={m}
+                    type="button"
+                    onClick={() => changeCurrency(m)}
+                    className={`min-h-16 rounded-xl px-2 py-2 ${currency === m ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600'}`}
                   >
-                    {money(v)}
+                    <span className="block font-bold">{title}</span>
+                    <span className="text-sm opacity-70">{sample}</span>
                   </button>
                 ))}
               </div>
+            </div>
+            <div>
+              <Label>Saldo inicial de cada jugador</Label>
+              <AmountInput
+                key={'s' + currency}
+                mode={currency}
+                size="md"
+                value={startingBalance}
+                onChange={setStartingBalance}
+                presets={MODE_DEFAULTS[currency].startingPresets}
+              />
+            </div>
+            <div>
+              <Label>Se cobra al pasar por Salida</Label>
+              <AmountInput key={'g' + currency} mode={currency} size="md" value={goAmount} onChange={setGoAmount} />
             </div>
             <label className="flex items-center justify-between gap-4 rounded-2xl bg-white p-4 ring-1 ring-stone-200">
               <span>

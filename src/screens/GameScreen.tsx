@@ -6,7 +6,7 @@ import ProfileForm from '../components/ProfileForm';
 import { Button, Label, Sheet, Token } from '../components/ui';
 import { applyMovement, joinGame, transferBanker, undoMovement, updateProfile } from '../lib/api';
 import { STORAGE_PROFILE } from '../lib/constants';
-import { money } from '../lib/format';
+import { money, setMoneyMode, signedMoney } from '../lib/format';
 import type { Movement, Profile, Tx } from '../lib/types';
 import { useGame } from '../lib/useGame';
 
@@ -27,6 +27,8 @@ function friendlyError(e: unknown): string {
 
 export default function GameScreen({ code, uid, onLeave }: { code: string; uid: string; onLeave: () => void }) {
   const { game, players, txs, loading, notFound, error, online } = useGame(code);
+  // El formato del dinero (clásico o K/M) es de la partida: se aplica a toda la pantalla.
+  if (game) setMoneyMode(game.currency);
   const [modal, setModal] = useState<Modal>(null);
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'err' } | null>(null);
 
@@ -235,7 +237,7 @@ export default function GameScreen({ code, uid, onLeave }: { code: string; uid: 
                   <span className="text-2xl">{TX_META[a.kind].icon}</span>
                   <span>
                     <span className="block font-bold leading-tight">{a.title}</span>
-                    <span className="text-xs opacity-70">{a.hint}</span>
+                    <span className="text-xs opacity-70">{a.kind === 'salida' ? signedMoney(game.goAmount) : a.hint}</span>
                   </span>
                 </button>
               ))}
@@ -295,6 +297,7 @@ export default function GameScreen({ code, uid, onLeave }: { code: string; uid: 
           kind={modal.kind}
           initialPlayer={modal.player}
           players={players}
+          goAmount={game.goAmount}
           onClose={() => setModal(null)}
           onSubmit={submit}
         />
@@ -362,7 +365,9 @@ export default function GameScreen({ code, uid, onLeave }: { code: string; uid: 
             >
               Salir de la partida
             </Button>
-            <p className="pt-2 text-center text-xs text-stone-400">Saldo inicial: {money(game.startingBalance)}</p>
+            <p className="pt-2 text-center text-xs text-stone-400">Saldo inicial: {money(game.startingBalance)} · Salida: {money(game.goAmount)}
+              {game.currency === 'km' && ' · Montos en K/M'}
+            </p>
           </div>
         </Sheet>
       )}

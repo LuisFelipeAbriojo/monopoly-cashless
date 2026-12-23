@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { money } from '../lib/format';
+import { getMoneyMode, MODE_DEFAULTS, money } from '../lib/format';
+import AmountInput from './AmountInput';
 import { BANK, type Movement, type Player, type TxType } from '../lib/types';
 import { describeTx, TX_META } from './History';
 import { Button, Label, Sheet, Token } from './ui';
@@ -7,7 +8,7 @@ import { Button, Label, Sheet, Token } from './ui';
 export type ActionKind = TxType;
 
 export const ACTIONS: { kind: ActionKind; title: string; hint: string; color: string }[] = [
-  { kind: 'salida', title: 'Pasó por Salida', hint: '+$200', color: 'bg-emerald-600 text-white' },
+  { kind: 'salida', title: 'Pasó por Salida', hint: '', color: 'bg-emerald-600 text-white' },
   { kind: 'transferencia', title: 'Alquiler / Transferir', hint: 'Jugador → jugador', color: 'bg-sky-600 text-white' },
   { kind: 'cobrar', title: 'Cobrar del banco', hint: 'Banco → jugador', color: 'bg-white text-stone-800 ring-1 ring-stone-200' },
   { kind: 'pagar', title: 'Pagar al banco', hint: 'Jugador → banco', color: 'bg-white text-stone-800 ring-1 ring-stone-200' },
@@ -15,7 +16,6 @@ export const ACTIONS: { kind: ActionKind; title: string; hint: string; color: st
   { kind: 'libre', title: 'Monto libre', hint: 'Con nota', color: 'bg-white text-stone-800 ring-1 ring-stone-200' },
 ];
 
-const SALIDA = 200;
 
 function PlayerPicker({
   players,
@@ -51,58 +51,18 @@ function PlayerPicker({
   );
 }
 
-function AmountInput({ value, onChange, presets }: { value: number; onChange: (n: number) => void; presets?: number[] }) {
-  return (
-    <div>
-      <div className="flex h-20 items-center rounded-2xl bg-white px-4 ring-1 ring-stone-200 focus-within:ring-2 focus-within:ring-emerald-500">
-        <span className="text-4xl font-black text-stone-400">$</span>
-        <input
-          value={value ? String(value) : ''}
-          onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, '').slice(0, 7)) || 0)}
-          inputMode="numeric"
-          placeholder="0"
-          className="w-full border-0 bg-transparent px-2 text-5xl font-black tabular-nums outline-none placeholder:text-stone-200"
-        />
-        {value > 0 && (
-          <button onClick={() => onChange(0)} className="rounded-full px-3 py-1 text-stone-400 active:bg-stone-100" aria-label="Borrar">
-            ⌫
-          </button>
-        )}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {(presets ?? []).map((n) => (
-          <button
-            key={'=' + n}
-            onClick={() => onChange(n)}
-            className="rounded-full bg-amber-100 px-4 py-2 font-bold text-amber-900 active:bg-amber-200"
-          >
-            {money(n)}
-          </button>
-        ))}
-        {[10, 50, 100, 500].map((n) => (
-          <button
-            key={n}
-            onClick={() => onChange(Math.min(value + n, 9_999_999))}
-            className="rounded-full bg-white px-4 py-2 font-semibold ring-1 ring-stone-200 active:bg-stone-100"
-          >
-            +{n}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function ActionSheet({
   kind: initialKind,
   initialPlayer,
   players,
+  goAmount,
   onClose,
   onSubmit,
 }: {
   kind: ActionKind | null;
   initialPlayer: string | null;
   players: Player[];
+  goAmount: number;
   onClose: () => void;
   onSubmit: (m: Movement) => Promise<void>;
 }) {
@@ -142,7 +102,8 @@ export default function ActionSheet({
   }
 
   const meta = ACTIONS.find((a) => a.kind === kind)!;
-  const effectiveAmount = kind === 'salida' ? SALIDA : amount;
+  const effectiveAmount = kind === 'salida' ? goAmount : amount;
+  const defaults = MODE_DEFAULTS[getMoneyMode()];
   const defaultNote = kind === 'transferencia' && !note ? 'Alquiler' : kind === 'impuesto' && !note ? 'Impuesto' : note;
 
   let movement: Movement | null = null;
@@ -252,11 +213,16 @@ export default function ActionSheet({
         )}
 
         {kind === 'salida' ? (
-          <p className="rounded-2xl bg-emerald-50 p-4 text-center text-3xl font-black text-emerald-700">+{money(SALIDA)}</p>
+          <p className="rounded-2xl bg-emerald-50 p-4 text-center text-3xl font-black text-emerald-700">+{money(goAmount)}</p>
         ) : (
           <div>
             <Label>Monto</Label>
-            <AmountInput value={amount} onChange={setAmount} presets={kind === 'impuesto' ? [200, 100, 75] : undefined} />
+            <AmountInput
+              value={amount}
+              onChange={setAmount}
+              presets={kind === 'impuesto' ? defaults.taxPresets : undefined}
+              addChips={defaults.addChips}
+            />
           </div>
         )}
 
